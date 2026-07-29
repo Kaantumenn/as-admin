@@ -2,15 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { getNavItemsForRole, type UserRole } from "@/lib/roles";
 
-const navItems = [
-  { href: "/", label: "Ana Sayfa" },
-  { href: "/gemi", label: "Gemi" },
-  { href: "/hammadde", label: "Hammadde" },
-];
-
-export function SidebarNav() {
+export function SidebarNav({ role }: { role: UserRole }) {
   const pathname = usePathname();
+  const navItems = getNavItemsForRole(role);
 
   return (
     <nav className="flex-1 space-y-1 p-3">

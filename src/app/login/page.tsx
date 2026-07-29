@@ -4,6 +4,8 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/login/Logo";
 import { PageBackground } from "@/components/ui/PageBackground";
+import type { LoginResponse } from "@/lib/auth";
+import { getDefaultPathForRole, normalizeRole } from "@/lib/roles";
 
 function UserIcon() {
   return (
@@ -123,9 +125,8 @@ export default function LoginPage() {
         }),
       });
 
-      const loginData = (await loginRes.json()) as {
+      const loginData = (await loginRes.json()) as LoginResponse & {
         message?: string;
-        accessToken?: string;
       };
 
       if (!loginRes.ok) {
@@ -133,15 +134,24 @@ export default function LoginPage() {
         return;
       }
 
-      if (!loginData.accessToken) {
+      if (!loginData.accessToken || !loginData.user?.role) {
         setError("Giriş yanıtı geçersiz.");
+        return;
+      }
+
+      const role = normalizeRole(loginData.user.role);
+      if (!role) {
+        setError("Geçersiz kullanıcı rolü.");
         return;
       }
 
       const sessionRes = await fetch("/api/auth/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ accessToken: loginData.accessToken }),
+        body: JSON.stringify({
+          accessToken: loginData.accessToken,
+          role,
+        }),
       });
 
       if (!sessionRes.ok) {
@@ -149,7 +159,7 @@ export default function LoginPage() {
         return;
       }
 
-      router.push("/");
+      router.push(getDefaultPathForRole(role));
       router.refresh();
     } catch {
       setError("Bağlantı hatası. Lütfen tekrar deneyin.");

@@ -1,19 +1,33 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { ROLE_COOKIE } from "@/lib/auth";
+import { normalizeRole, type UserRole } from "@/lib/roles";
 
-const modules = [
+const modules: {
+  href: string;
+  title: string;
+  description: string;
+  roles: UserRole[];
+}[] = [
   {
     href: "/gemi",
     title: "Gemi",
     description: "Gemi ve beyanname yönetimi.",
+    roles: ["admin", "shipment"],
   },
   {
     href: "/hammadde",
     title: "Hammadde",
     description: "Günlük üretim ve harcama yönetimi.",
+    roles: ["admin", "raw"],
   },
 ];
 
-export default function DashboardPage() {
+export default async function DashboardPage() {
+  const cookieStore = await cookies();
+  const role = normalizeRole(cookieStore.get(ROLE_COOKIE)?.value) ?? "admin";
+  const visibleModules = modules.filter((m) => m.roles.includes(role));
+
   return (
     <div>
       <h1 className="text-2xl font-bold text-white">Ana Sayfa</h1>
@@ -22,7 +36,7 @@ export default function DashboardPage() {
       </p>
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2">
-        {modules.map((module) => (
+        {visibleModules.map((module) => (
           <Link
             key={module.href}
             href={module.href}
