@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const navItems = [
   { href: "/", label: "Ana Sayfa" },
   { href: "/gemi", label: "Gemi" },
+  { href: "/hammadde", label: "Hammadde" },
 ];
 
 export function SidebarNav() {

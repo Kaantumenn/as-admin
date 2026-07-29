@@ -6,6 +6,11 @@ const modules = [
     title: "Gemi",
     description: "Gemi ve beyanname yönetimi.",
   },
+  {
+    href: "/hammadde",
+    title: "Hammadde",
+    description: "Günlük üretim ve harcama yönetimi.",
+  },
 ];
 
 export default function DashboardPage() {
