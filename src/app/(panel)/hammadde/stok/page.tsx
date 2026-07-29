@@ -16,7 +16,6 @@ const MATERIALS: Material[] = [
   { id: "clinker", name: "Klinker", colorClass: "bg-[#4cc3f3]" },
   { id: "cimento", name: "Çimento", colorClass: "bg-[#3ab8e8]" },
   { id: "alci", name: "Alçı", colorClass: "bg-[#2ecc71]" },
-  { id: "demir", name: "Demir", colorClass: "bg-[#ff6b6b]" },
   { id: "boksit", name: "Boksit", colorClass: "bg-[#f59e0b]" },
   { id: "trass", name: "Tras", colorClass: "bg-[#a855f7]" },
   { id: "steamcoal", name: "Steamcoal", colorClass: "bg-[#9ca3af]" },
@@ -28,11 +27,23 @@ function toYyyyMmDd(d: Date) {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
 }
 
+function formatNumForInput(n: number) {
+  if (!n) return "";
+  return String(n);
+}
+
+function parseNum(value: string) {
+  const trimmed = value.trim().replace(",", ".");
+  if (!trimmed) return 0;
+  const n = Number(trimmed);
+  return Number.isFinite(n) ? n : 0;
+}
+
 export default function StokDuzenlePage() {
   const router = useRouter();
   const [selectedDate, setSelectedDate] = useState(toYyyyMmDd(new Date()));
-  const [values, setValues] = useState<Record<string, number>>(
-    () => Object.fromEntries(MATERIALS.map((m) => [m.id, 0])),
+  const [values, setValues] = useState<Record<string, string>>(
+    () => Object.fromEntries(MATERIALS.map((m) => [m.id, ""])),
   );
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -48,10 +59,10 @@ export default function StokDuzenlePage() {
       try {
         const rows = await getDailyHammaddeler(selectedDate);
         if (cancelled) return;
-        const next: Record<string, number> = {};
+        const next: Record<string, string> = {};
         for (const m of MATERIALS) {
           const row = Array.isArray(rows) ? rows.find((r) => r.key === m.id) : undefined;
-          next[m.id] = row?.stokTon ?? 0;
+          next[m.id] = formatNumForInput(row?.stokTon ?? 0);
         }
         setValues(next);
       } catch (err) {
@@ -64,7 +75,7 @@ export default function StokDuzenlePage() {
     return () => { cancelled = true; };
   }, [selectedDate]);
 
-  function update(id: string, v: number) {
+  function update(id: string, v: string) {
     setValues((prev) => ({ ...prev, [id]: v }));
   }
 
@@ -73,7 +84,10 @@ export default function StokDuzenlePage() {
     setError(null);
     setSuccess(false);
     try {
-      await postSeedStok(selectedDate, values);
+      const payload = Object.fromEntries(
+        MATERIALS.map((m) => [m.id, parseNum(values[m.id] ?? "")]),
+      );
+      await postSeedStok(selectedDate, payload);
       setSuccess(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Stok güncelleme başarısız.");
@@ -126,11 +140,11 @@ export default function StokDuzenlePage() {
                 <span className="text-sm font-medium text-white">{m.name}</span>
               </div>
               <input
-                type="number"
-                min={0}
-                step={0.01}
-                value={values[m.id] ?? 0}
-                onChange={(e) => update(m.id, Number(e.target.value || 0))}
+                type="text"
+                inputMode="decimal"
+                value={values[m.id] ?? ""}
+                onChange={(e) => update(m.id, e.target.value)}
+                onFocus={(e) => e.target.select()}
                 className="flex-1 rounded-xl border border-border bg-background/50 px-3 py-2.5 text-sm text-white outline-none focus:border-accent-light"
                 placeholder="ton"
               />

@@ -21,7 +21,6 @@ const MATERIALS: Material[] = [
   { id: "clinker", name: "Klinker", colorClass: "bg-[#4cc3f3]" },
   { id: "cimento", name: "Çimento", colorClass: "bg-[#3ab8e8]" },
   { id: "alci", name: "Alçı", colorClass: "bg-[#2ecc71]" },
-  { id: "demir", name: "Demir", colorClass: "bg-[#ff6b6b]" },
   { id: "boksit", name: "Boksit", colorClass: "bg-[#f59e0b]" },
   { id: "trass", name: "Tras", colorClass: "bg-[#a855f7]" },
   { id: "steamcoal", name: "Steamcoal", colorClass: "bg-[#9ca3af]" },
@@ -53,8 +52,20 @@ function formatTon(v: number) {
   return sign + (fracTrim ? `${intWithSep},${fracTrim}` : intWithSep);
 }
 
-function makeEmptyById(): Record<string, number> {
-  return Object.fromEntries(MATERIALS.map((m) => [m.id, 0]));
+function makeEmptyById(): Record<string, string> {
+  return Object.fromEntries(MATERIALS.map((m) => [m.id, ""]));
+}
+
+function formatNumForInput(n: number) {
+  if (!n) return "";
+  return String(n);
+}
+
+function parseNum(value: string) {
+  const trimmed = value.trim().replace(",", ".");
+  if (!trimmed) return 0;
+  const n = Number(trimmed);
+  return Number.isFinite(n) ? n : 0;
 }
 
 function HammaddeDuzenleInner() {
@@ -62,10 +73,12 @@ function HammaddeDuzenleInner() {
   const searchParams = useSearchParams();
   const dateParam = searchParams.get("date") ?? toYyyyMmDd(new Date());
 
-  const [stockById, setStockById] = useState<Record<string, number>>(makeEmptyById);
-  const [harcananById, setHarcananById] = useState<Record<string, number>>(makeEmptyById);
-  const [clinkerUretim, setClinkerUretim] = useState(0);
-  const [cimentoUretim, setCimentoUretim] = useState(0);
+  const [stockById, setStockById] = useState<Record<string, number>>(() =>
+    Object.fromEntries(MATERIALS.map((m) => [m.id, 0])),
+  );
+  const [harcananById, setHarcananById] = useState<Record<string, string>>(makeEmptyById);
+  const [clinkerUretim, setClinkerUretim] = useState("");
+  const [cimentoUretim, setCimentoUretim] = useState("");
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -81,14 +94,16 @@ function HammaddeDuzenleInner() {
         const res = await getDailyHammaddeler(dateParam);
         if (cancelled) return;
 
-        const nextStock = makeEmptyById();
+        const nextStock: Record<string, number> = Object.fromEntries(
+          MATERIALS.map((m) => [m.id, 0]),
+        );
         const nextHarc = makeEmptyById();
 
         for (const m of MATERIALS) {
           const row = res.find((x: DailyHammaddeRow) => x.key === m.id);
           if (!row) continue;
           nextStock[m.id] = row.stokTon;
-          nextHarc[m.id] = row.harcananTon;
+          nextHarc[m.id] = formatNumForInput(row.harcananTon);
         }
 
         setStockById(nextStock);
@@ -96,8 +111,8 @@ function HammaddeDuzenleInner() {
 
         const cr = res.find((x: DailyHammaddeRow) => x.key === "clinker");
         const ci = res.find((x: DailyHammaddeRow) => x.key === "cimento");
-        setClinkerUretim(cr?.girisTon ?? 0);
-        setCimentoUretim(ci?.girisTon ?? 0);
+        setClinkerUretim(formatNumForInput(cr?.girisTon ?? 0));
+        setCimentoUretim(formatNumForInput(ci?.girisTon ?? 0));
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : "Veri yüklenemedi.");
@@ -111,7 +126,7 @@ function HammaddeDuzenleInner() {
     return () => { cancelled = true; };
   }, [dateParam]);
 
-  function updateHarcanan(id: string, value: number) {
+  function updateHarcanan(id: string, value: string) {
     setHarcananById((prev) => ({ ...prev, [id]: value }));
   }
 
@@ -120,20 +135,19 @@ function HammaddeDuzenleInner() {
     setError(null);
     try {
       await postDailyGiris(dateParam, {
-        clinker: clinkerUretim,
-        cimento: cimentoUretim,
+        clinker: parseNum(clinkerUretim),
+        cimento: parseNum(cimentoUretim),
       });
 
       await postDailyHarc(dateParam, {
         harcanan: {
-          clinker: harcananById["clinker"] ?? 0,
-          cimento: harcananById["cimento"] ?? 0,
-          alci: harcananById["alci"] ?? 0,
-          demir: harcananById["demir"] ?? 0,
-          boksit: harcananById["boksit"] ?? 0,
-          trass: harcananById["trass"] ?? 0,
-          steamcoal: harcananById["steamcoal"] ?? 0,
-          demirCevheri: harcananById["demirCevheri"] ?? 0,
+          clinker: parseNum(harcananById["clinker"] ?? ""),
+          cimento: parseNum(harcananById["cimento"] ?? ""),
+          alci: parseNum(harcananById["alci"] ?? ""),
+          boksit: parseNum(harcananById["boksit"] ?? ""),
+          trass: parseNum(harcananById["trass"] ?? ""),
+          steamcoal: parseNum(harcananById["steamcoal"] ?? ""),
+          demirCevheri: parseNum(harcananById["demirCevheri"] ?? ""),
         },
       });
 
@@ -178,11 +192,11 @@ function HammaddeDuzenleInner() {
                   </label>
                   <input
                     id="clinkerU"
-                    type="number"
-                    min={0}
-                    step={0.01}
+                    type="text"
+                    inputMode="decimal"
                     value={clinkerUretim}
-                    onChange={(e) => setClinkerUretim(Number(e.target.value || 0))}
+                    onChange={(e) => setClinkerUretim(e.target.value)}
+                    onFocus={(e) => e.target.select()}
                     className="w-full rounded-xl border border-border bg-background/60 px-3 py-2.5 text-sm text-white outline-none focus:border-accent-light"
                   />
                 </div>
@@ -192,11 +206,11 @@ function HammaddeDuzenleInner() {
                   </label>
                   <input
                     id="cimentoU"
-                    type="number"
-                    min={0}
-                    step={0.01}
+                    type="text"
+                    inputMode="decimal"
                     value={cimentoUretim}
-                    onChange={(e) => setCimentoUretim(Number(e.target.value || 0))}
+                    onChange={(e) => setCimentoUretim(e.target.value)}
+                    onFocus={(e) => e.target.select()}
                     className="w-full rounded-xl border border-border bg-background/60 px-3 py-2.5 text-sm text-white outline-none focus:border-accent-light"
                   />
                 </div>
@@ -241,11 +255,11 @@ function HammaddeDuzenleInner() {
                     </div>
                     <div className="text-center">
                       <input
-                        type="number"
-                        min={0}
-                        step={0.01}
-                        value={harcananById[m.id] ?? 0}
-                        onChange={(e) => updateHarcanan(m.id, Number(e.target.value || 0))}
+                        type="text"
+                        inputMode="decimal"
+                        value={harcananById[m.id] ?? ""}
+                        onChange={(e) => updateHarcanan(m.id, e.target.value)}
+                        onFocus={(e) => e.target.select()}
                         className="w-28 rounded-xl border border-border bg-background/50 px-2.5 py-2 text-sm text-white outline-none focus:border-accent-light"
                       />
                     </div>
