@@ -45,16 +45,33 @@ function formatTon(v: number) {
   return sign + (fracTrim ? `${intWithSep},${fracTrim}` : intWithSep);
 }
 
+const DEFAULT_DAYS = 30;
+
+function toYyyyMmDd(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function daysFromUntilToday(fromDate: string) {
+  const from = new Date(`${fromDate}T00:00:00`);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  from.setHours(0, 0, 0, 0);
+  const diff = Math.floor((today.getTime() - from.getTime()) / (1000 * 60 * 60 * 24));
+  return Math.max(diff + 1, 1);
+}
+
 export function HammaddeListClient({
   showStokDuzenle,
 }: {
   showStokDuzenle: boolean;
 }) {
   const router = useRouter();
+  const todayStr = toYyyyMmDd(new Date());
 
   const [items, setItems] = useState<DailyListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [untilDate, setUntilDate] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,7 +79,8 @@ export function HammaddeListClient({
       setLoading(true);
       setError(null);
       try {
-        const data = await getHammaddelerList(30);
+        const days = untilDate ? daysFromUntilToday(untilDate) : DEFAULT_DAYS;
+        const data = await getHammaddelerList(days);
         if (!cancelled) setItems(data);
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "Liste yüklenemedi.");
@@ -72,7 +90,7 @@ export function HammaddeListClient({
     }
     load();
     return () => { cancelled = true; };
-  }, []);
+  }, [untilDate]);
 
   function getStok(item: DailyListItem, key: string) {
     const m = item.materials?.find((x) => x.key === key);
@@ -83,13 +101,34 @@ export function HammaddeListClient({
     <div>
       <PageHeader
         title="Hammadde"
-        description="Son 30 günlük hammadde stokları."
+        description={
+          untilDate
+            ? `${formatDate(untilDate)} tarihine kadar hammadde stokları.`
+            : "Son 30 günlük hammadde stokları."
+        }
         action={
-          showStokDuzenle ? (
-            <Button onClick={() => router.push("/hammadde/stok")}>
-              Stok Düzenle
-            </Button>
-          ) : undefined
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-2 rounded-xl border border-border bg-surface/60 px-3 py-2 text-sm text-white/80">
+              <span className="whitespace-nowrap text-white/60">Tarihe kadar</span>
+              <input
+                type="date"
+                max={todayStr}
+                value={untilDate ?? ""}
+                onChange={(e) => setUntilDate(e.target.value || null)}
+                className="rounded-lg border border-border bg-background/50 px-2 py-1 text-sm text-white outline-none focus:border-accent-light"
+              />
+            </label>
+            {untilDate && (
+              <Button variant="ghost" onClick={() => setUntilDate(null)}>
+                Sıfırla
+              </Button>
+            )}
+            {showStokDuzenle ? (
+              <Button onClick={() => router.push("/hammadde/stok")}>
+                Stok Düzenle
+              </Button>
+            ) : null}
+          </div>
         }
       />
 
